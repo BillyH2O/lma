@@ -14,33 +14,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Vérification de la variable d'environnement
-    const recipientEmail = process.env.CONTACT_EMAIL;
-    if (!recipientEmail) {
-      console.error("CONTACT_EMAIL n'est pas défini dans les variables d'environnement");
+    // Vérification des variables d'environnement simplifiées
+    const emailUser = process.env.EMAIL_USER;
+    const emailPassword = process.env.EMAIL_PASSWORD;
+    const adminEmail = process.env.ADMIN_EMAIL;
+
+    if (!emailUser || !emailPassword || !adminEmail) {
+      console.error("Variables d'environnement manquantes: EMAIL_USER, EMAIL_PASSWORD, ADMIN_EMAIL");
       return NextResponse.json(
         { error: "Configuration serveur manquante" },
         { status: 500 }
       );
     }
 
-    // Configuration du transporteur email
-    // Pour Gmail, vous pouvez utiliser OAuth2 ou un mot de passe d'application
-    // Pour d'autres services, adaptez la configuration
+    // Configuration du transporteur email (Gmail par défaut)
     const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST || "smtp.gmail.com",
-      port: parseInt(process.env.SMTP_PORT || "587"),
-      secure: process.env.SMTP_SECURE === "true", // true pour 465, false pour les autres ports
+      host: "smtp.gmail.com",
+      port: 587,
+      secure: false,
       auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASSWORD,
+        user: emailUser,
+        pass: emailPassword,
+      },
+      tls: {
+        rejectUnauthorized: false, // Ignore les certificats auto-signés (pour le développement)
       },
     });
 
     // Contenu de l'email
     const mailOptions = {
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
-      to: recipientEmail,
+      from: emailUser,
+      to: adminEmail,
       replyTo: email,
       subject: `Nouveau message de contact - ${firstName} ${lastName}`,
       html: `
@@ -85,8 +89,25 @@ ${message}
     );
   } catch (error) {
     console.error("Erreur lors de l'envoi de l'email:", error);
+    
+    // Messages d'erreur plus détaillés
+    let errorMessage = "Erreur lors de l'envoi de l'email";
+    
+    if (error instanceof Error) {
+      // Erreurs spécifiques de nodemailer
+      if (error.message.includes("Invalid login")) {
+        errorMessage = "Erreur d'authentification SMTP. Vérifiez vos identifiants.";
+      } else if (error.message.includes("ECONNREFUSED") || error.message.includes("ETIMEDOUT")) {
+        errorMessage = "Impossible de se connecter au serveur SMTP. Vérifiez votre connexion internet.";
+      } else if (error.message.includes("ENOTFOUND")) {
+        errorMessage = "Serveur SMTP introuvable. Vérifiez la configuration.";
+      } else {
+        errorMessage = `Erreur: ${error.message}`;
+      }
+    }
+    
     return NextResponse.json(
-      { error: "Erreur lors de l'envoi de l'email" },
+      { error: errorMessage },
       { status: 500 }
     );
   }

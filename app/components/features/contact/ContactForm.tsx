@@ -37,11 +37,11 @@ export default function ContactForm() {
       setFormData({ lastName: "", firstName: "", email: "", message: "" });
     } catch (error) {
       setStatus("error");
-      setErrorMsg(
-        error instanceof Error
-          ? error.message
-          : "Une erreur est survenue. Veuillez réessayer."
-      );
+      const errorMessage = error instanceof Error 
+        ? error.message 
+        : "Une erreur est survenue. Veuillez réessayer ou nous contacter directement par email.";
+      setErrorMsg(errorMessage);
+      console.error("Erreur formulaire:", error);
     } finally {
       setSending(false);
     }
